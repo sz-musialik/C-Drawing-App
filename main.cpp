@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <raylib.h>
 
@@ -53,6 +54,88 @@ Rectangle GetNormalizedRect(Vector2 p1, Vector2 p2) {
   return {x, y, width, height};
 }
 
+// TODO:
+// 	Move GUI to a separate file
+//	Canvas should not be passed as a param - handle saving elsewhere
+//	Instead of hardcoding GUIs positions, try passing all elements to draw
+// 		to a loop which will increment pixel position accordingly
+void DrawGuiPanel(Rectangle guiPanel, Vector2 mousePos, PaintState &state,
+                  Canvas canvas) {
+  DrawRectangleRec(guiPanel, GetColor(0x727f96FF));
+
+  // Tools
+  const char *toolNames[] = {"Pencil", "Eraser", "Line", "Rectangle", "Circle"};
+
+  for (size_t i = 0; i < 5; ++i) {
+    Rectangle btnRect = {10, (float)(20 + i * 50), 100, 40};
+    bool isHovered = CheckCollisionPointRec(mousePos, btnRect);
+
+    Color btnColor = GetColor(0x727f96FF);
+
+    if (state.currentTool == i) {
+      btnColor = GetColor(0x566071FF);
+    } else if (isHovered) {
+      btnColor = GetColor(0xA1AABAFF);
+    }
+
+    DrawRectangleRec(btnRect, btnColor);
+    DrawRectangleLinesEx(btnRect, 1, GetColor(0x566071FF));
+    DrawText(toolNames[i], btnRect.x + 8, btnRect.y + 14, 16, WHITE);
+
+    if (isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+      state.currentTool = (Tool)i;
+
+    // Colors
+    // clang-format off
+	Color colors[] = {
+		GetColor(0x111323FF),
+		GetColor(0x374566FF),
+		GetColor(0x8497b3FF),
+		GetColor(0x692e4bFF),
+		GetColor(0xb35447FF),
+		GetColor(0xcfb463FF),
+		GetColor(0x50785dFF),
+		GetColor(0xe8dcd8FF),
+	};
+    // clang-format on
+
+    int colorCount = sizeof(colors) / sizeof(colors[0]);
+
+    DrawText("Colors", 12, 310, 16, WHITE);
+
+    for (int i = 0; i < colorCount; ++i) {
+      int row = i / 2;
+      int col = i % 2;
+
+      Rectangle colorRect = {(float)(16 + col * 40), (float)(335 + row * 40),
+                             32, 32};
+
+      bool isHovered = CheckCollisionPointRec(mousePos, colorRect);
+      DrawRectangleRec(colorRect, colors[i]);
+
+      DrawRectangleLinesEx(colorRect, 1, GetColor(0x566071FF));
+
+      if (isHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        state.currentColor = colors[i];
+      }
+    }
+
+    // Save
+    Rectangle saveRect = {10, (float)(guiPanel.height - 60), 100, 40};
+    bool saveHovered = CheckCollisionPointRec(mousePos, saveRect);
+    DrawRectangleRec(saveRect,
+                     saveHovered ? GetColor(0xA1AABAFF) : GetColor(0x727f96FF));
+
+    DrawRectangleLinesEx(saveRect, 1, GetColor(0x566071FF));
+    DrawText("Save", saveRect.x + 8, saveRect.y + 14, 16, WHITE);
+
+    if (saveHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+      std::cout << "Saving\n";
+      SaveToPng(canvas, "drawing.png");
+    }
+  }
+}
+
 int main() {
   SetConfigFlags(FLAG_WINDOW_RESIZABLE);
   InitWindow(1280, 720, "C++ Drawing App");
@@ -96,6 +179,10 @@ int main() {
 
     Vector2 mousePos = GetMousePosition();
 
+    // GUI Panel
+    Rectangle guiPanel = {0, 0, 120, (float)currentScreenHeight};
+    bool isMouseOverGui = CheckCollisionPointRec(mousePos, guiPanel);
+
     Vector2 worldMousePos = GetScreenToWorld2D(mousePos, camera);
     Vector2 canvasMousePos = {worldMousePos.x - canvas.position.x,
                               worldMousePos.y - canvas.position.y};
@@ -129,7 +216,7 @@ int main() {
     }
 
     // TODO: Move this logic to a separate HandleDrawing() function
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !isMouseOverGui) {
       state.isDrawing = true;
       state.startMousePos = canvasMousePos;
       lastMousePos = canvasMousePos;
@@ -175,14 +262,14 @@ int main() {
     }
 
     BeginDrawing();
-    ClearBackground(LIGHTGRAY);
+    ClearBackground(GetColor(0x566071FF));
 
     BeginMode2D(camera);
 
     // TODO: Move this logic to a separate DrawCanvas() function
     // Shadow behind the canvas
     DrawRectangle(canvas.position.x + 5, canvas.position.y + 5, canvas.width,
-                  canvas.height, DARKGRAY);
+                  canvas.height, GetColor(0x3F4651FF));
 
     // Canvas
     DrawTextureRec(canvas.target.texture,
@@ -217,12 +304,8 @@ int main() {
 
     EndMode2D();
 
-    // TODO: Change tool and color selection to use GUI + Shortcuts
-    DrawRectangle(0, 0, currentScreenWidth, 40, BLUE);
-    DrawText("Shortcuts: 1 - Pencil, 2 - Eraser, 3 - Line, 4 - Rectangle, 5 - "
-             "Circle | "
-             "R - Red, G - Green, B - Blue, K - Black | S - Save drawing",
-             10, 10, 20, WHITE);
+    // TODO: Change shortcut keys
+    DrawGuiPanel(guiPanel, mousePos, state, canvas);
 
     EndDrawing();
   }
