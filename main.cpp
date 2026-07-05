@@ -9,6 +9,9 @@ struct Canvas {
   Vector2 position;
 };
 
+static Camera2D camera = {
+    .offset = {0.0, 0.0}, .target = {0.0, 0.0}, .rotation = 0.0f, .zoom = 1.0f};
+
 Canvas CreateCanvas(int width, int height) {
   Canvas c;
 
@@ -61,6 +64,29 @@ int main() {
   Vector2 lastMousePos = {0, 0};
 
   while (!WindowShouldClose()) {
+    // Pan
+    if (IsMouseButtonDown(MOUSE_MIDDLE_BUTTON)) {
+      Vector2 delta = GetMouseDelta();
+      camera.target.x -= delta.x / camera.zoom;
+      camera.target.y -= delta.y / camera.zoom;
+    }
+
+    // Zoom
+    float wheel = GetMouseWheelMove();
+    if (wheel != 0.0f) {
+      Vector2 mouseWorldPos = GetScreenToWorld2D(GetMousePosition(), camera);
+
+      camera.offset = GetMousePosition();
+      camera.target = mouseWorldPos;
+
+      camera.zoom += wheel * 0.1f;
+
+      if (camera.zoom < 0.1f)
+        camera.zoom = 0.1f;
+      if (camera.zoom > 10.0f)
+        camera.zoom = 10.0f;
+    }
+
     int currentScreenWidth = GetScreenWidth();
     int currentScreenHeight = GetScreenHeight();
 
@@ -69,8 +95,10 @@ int main() {
                            20.0f};
 
     Vector2 mousePos = GetMousePosition();
-    Vector2 canvasMousePos = {mousePos.x - canvas.position.x,
-                              mousePos.y - canvas.position.y};
+
+    Vector2 worldMousePos = GetScreenToWorld2D(mousePos, camera);
+    Vector2 canvasMousePos = {worldMousePos.x - canvas.position.x,
+                              worldMousePos.y - canvas.position.y};
 
     // Tool selection
     if (IsKeyPressed(KEY_ONE))
@@ -149,6 +177,8 @@ int main() {
     BeginDrawing();
     ClearBackground(LIGHTGRAY);
 
+    BeginMode2D(camera);
+
     // TODO: Move this logic to a separate DrawCanvas() function
     // Shadow behind the canvas
     DrawRectangle(canvas.position.x + 5, canvas.position.y + 5, canvas.width,
@@ -168,23 +198,27 @@ int main() {
       Vector2 screenStart = {state.startMousePos.x + canvas.position.x,
                              state.startMousePos.y + canvas.position.y};
       if (state.currentTool == LINE)
-        DrawLineEx(screenStart, mousePos, state.brushSize, state.currentColor);
+        DrawLineEx(screenStart, worldMousePos, state.brushSize,
+                   state.currentColor);
       if (state.currentTool == RECTANGLE) {
-        Rectangle rect = GetNormalizedRect(screenStart, mousePos);
+        Rectangle rect = GetNormalizedRect(screenStart, worldMousePos);
         DrawRectangleLinesEx(rect, state.brushSize, state.currentColor);
       }
       if (state.currentTool == CIRCLE) {
-        float radius =
-            sqrt((mousePos.x - screenStart.x) * (mousePos.x - screenStart.x) +
-                 (mousePos.y - screenStart.y) * (mousePos.y - screenStart.y));
+        float radius = sqrt((worldMousePos.x - screenStart.x) *
+                                (worldMousePos.x - screenStart.x) +
+                            (worldMousePos.y - screenStart.y) *
+                                (worldMousePos.y - screenStart.y));
 
         DrawRing({screenStart.x, screenStart.y}, radius,
                  radius + state.brushSize, 0, 360, 0, state.currentColor);
       }
     }
 
+    EndMode2D();
+
     // TODO: Change tool and color selection to use GUI + Shortcuts
-    DrawRectangle(0, 0, currentScreenWidth, 40, LIGHTGRAY);
+    DrawRectangle(0, 0, currentScreenWidth, 40, BLUE);
     DrawText("Shortcuts: 1 - Pencil, 2 - Eraser, 3 - Line, 4 - Rectangle, 5 - "
              "Circle | "
              "R - Red, G - Green, B - Blue, K - Black | S - Save drawing",
