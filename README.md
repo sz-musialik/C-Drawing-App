@@ -67,13 +67,13 @@ The project provides a simple drawing environment with an intuitive GUI, keyboar
 - Make
 
 ### Clone
-```
+```bash
 git clone https://github.com/sz-musialik/C-Drawing-App.git
 cd C-Drawing-App
 ```
 
 ### Build and Run
-```
+```bash
 make run
 ```
-_This project assumes the default Raylib installation directory on Windows `(C:/raylib/raylib/src)`._
+_This project assumes the default Raylib installation directory on Windows (`C:/raylib/raylib/src`)._
